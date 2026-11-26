@@ -1,0 +1,178 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PostKind {
+  LOST  @map("lost")
+  FOUND @map("found")
+
+  @@map("post_kind")
+}
+
+enum PostStatus {
+  OPEN     @map("open")
+  RESOLVED @map("resolved")
+
+  @@map("post_status")
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique @db.VarChar(254)
+  nickname      String   @unique @db.VarChar(20)
+  passwordHash  String   @map("password_hash")
+  emailVerified Boolean  @default(false) @map("email_verified")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions            Session[]
+  emailTokens         EmailToken[]
+  posts               Post[]
+  postRecommendations PostRecommendation[]
+  ownedRooms          ChatRoom[]           @relation("ChatOwner")
+  requestedRooms      ChatRoom[]           @relation("ChatRequester")
+  messages            Message[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @db.VarChar(64)
+  userId       String   @map("user_id") @db.Uuid
+  createdAt    DateTime @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+  lastActiveAt DateTime @map("last_active_at") @db.Timestamptz(3)
+  mfa          String?  @db.VarChar(16)
+  metadata     Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model EmailToken {
+  id          String   @id @db.VarChar(64)
+  purpose     String   @db.VarChar(32)
+  userId      String   @map("user_id") @db.Uuid
+  email       String   @db.VarChar(254)
+  fingerprint String?  @db.VarChar(64)
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("email_tokens")
+}
+
+model Category {
+  id        String @id @db.VarChar(32)
+  name      String @unique @db.VarChar(32)
+  sortOrder Int    @default(0) @map("sort_order") @db.SmallInt
+
+  posts Post[]
+
+  @@map("categories")
+}
+
+model Post {
+  id           String     @id @default(uuid()) @db.Uuid
+  authorId     String     @map("author_id") @db.Uuid
+  kind         PostKind
+  status       PostStatus @default(OPEN)
+  categoryId   String     @map("category_id") @db.VarChar(32)
+  title        String     @db.VarChar(100)
+  description  String
+  locationName String     @map("location_name") @db.VarChar(100)
+  latitude     Float?
+  longitude    Float?
+  happenedAt   DateTime?  @map("happened_at") @db.Timestamptz(3)
+  resolvedAt   DateTime?  @map("resolved_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  author          User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category        Category             @relation(fields: [categoryId], references: [id])
+  images          PostImage[]
+  recommendations PostRecommendation[]
+  chatRooms       ChatRoom[]
+
+  @@unique([id, authorId])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([kind, status, categoryId, createdAt(sort: Desc)])
+  @@map("posts")
+}
+
+model PostRecommendation {
+  postId    String   @map("post_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("post_recommendations")
+}
+
+model PostImage {
+  id            String    @id @default(uuid()) @db.Uuid
+  postId        String    @map("post_id") @db.Uuid
+  storagePath   String    @unique @map("storage_path")
+  sortOrder     Int       @default(0) @map("sort_order") @db.SmallInt
+  capturedAt    DateTime? @map("captured_at") @db.Timestamptz(3)
+  exifLatitude  Float?    @map("exif_latitude")
+  exifLongitude Float?    @map("exif_longitude")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, sortOrder])
+  @@map("post_images")
+}
+
+model ChatRoom {
+  id                   String   @id @default(uuid()) @db.Uuid
+  postId               String   @map("post_id") @db.Uuid
+  ownerId              String   @map("owner_id") @db.Uuid
+  requesterId          String   @map("requester_id") @db.Uuid
+  ownerUnreadCount     Int      @default(0) @map("owner_unread_count")
+  requesterUnreadCount Int      @default(0) @map("requester_unread_count")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post      Post      @relation(fields: [postId, ownerId], references: [id, authorId], onDelete: Cascade)
+  owner     User      @relation("ChatOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  requester User      @relation("ChatRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@unique([postId, requesterId])
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([requesterId, createdAt(sort: Desc)])
+  @@map("chat_rooms")
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  senderId  String   @map("sender_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt, id])
+  @@index([senderId])
+  @@map("messages")
+}
