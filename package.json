@@ -5,6 +5,7 @@
   "scripts": {
     "chajaon": "node scripts/chajaon.mjs",
     "chajastatus": "node scripts/chajastatus.mjs",
+    "chajadb": "node scripts/chajadb.mjs",
     "dev": "next dev",
     "dev:api": "npm --prefix backend run start:dev",
     "infra:up": "docker compose up -d --wait",
