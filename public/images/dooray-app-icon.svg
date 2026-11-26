@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="dooray-title">
+  <title id="dooray-title">Dooray!</title>
+  <rect width="512" height="512" fill="#2164e8" />
+  <path
+    fill="#fff"
+    fill-rule="evenodd"
+    d="M110 146h91c75 0 114 42 114 110 0 69-39 110-114 110h-91V146Zm51 49v121h36c43 0 65-20 65-60s-22-61-65-61h-36Z"
+  />
+  <path fill="#fff" d="M350 145h50l-6 146h-38l-6-146Zm1 177h49v44h-49v-44Z" />
+</svg>
