@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "chajaon": "node scripts/chajaon.mjs",
     "dev": "next dev",
     "dev:api": "npm --prefix backend run start:dev",
     "infra:up": "docker compose up -d --wait",
